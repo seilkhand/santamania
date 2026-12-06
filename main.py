@@ -12,14 +12,13 @@ from typing import Optional
 from urllib.parse import parse_qsl
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Depends
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, WebAppInfo
 from telegram.error import BadRequest, Forbidden
-from telegram.ext import Application, CommandHandler, ContextTypes
-
+from telegram.ext import Application, CommandHandler, ChatMemberHandler, ContextTypes
 from database import get_db, init_db
 
 load_dotenv()
@@ -173,6 +172,19 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     await update.message.reply_text(welcome_text, reply_markup=kb)
 
+async def on_my_chat_member(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.my_chat_member:
+        return
+    tg_user = update.my_chat_member.from_user
+    new_status = update.my_chat_member.new_chat_member.status
+    can_msg = 1 if new_status == "member" else 0
+    conn = get_db()
+    conn.execute("UPDATE users SET can_message = ? WHERE telegram_id = ?", (can_msg, tg_user.id))
+    conn.commit()
+    conn.close()
+
+bot_app.add_handler(CommandHandler("start", start_cmd))
+bot_app.add_handler(ChatMemberHandler(on_my_chat_member, ChatMemberHandler.MY_CHAT_MEMBER))
 
 bot_app.add_handler(CommandHandler("start", start_cmd))
 
@@ -303,16 +315,37 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 @app.get("/")
 def serve_index():
-    return FileResponse(BASE_DIR / "static" / "index.html")
+    return FileResponse(
+        BASE_DIR / "static" / "index.html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/me")
-def api_me(x_telegram_init_data: Optional[str] = Header(default=None)):
-    user = get_current_user(x_telegram_init_data)
-    return {
-        "user": user,
-        "bot_username": bot_app.bot.username,
-    }
+async def get_me(user=Depends(get_current_user)):
+    can_msg = user["can_message"]
+    try:
+        await bot_app.bot.send_chat_action(chat_id=user["telegram_id"], action="typing")
+        if can_msg == 0:
+            conn = get_db()
+            conn.execute("UPDATE users SET can_message = 1 WHERE telegram_id = ?", (user["telegram_id"],))
+            conn.commit()
+            conn.close()
+            can_msg = 1
+    except Exception as e:
+        print(f"[ME] Бот недоступен для {user['telegram_id']}: {e}")
+        if can_msg == 1:
+            conn = get_db()
+            conn.execute("UPDATE users SET can_message = 0 WHERE telegram_id = ?", (user["telegram_id"],))
+            conn.commit()
+            conn.close()
+            can_msg = 0
+
+    print(f"[ME] user={user['telegram_id']} can_msg={can_msg}")
+    user_data = dict(user)
+    user_data["can_message"] = can_msg
+    bot_info = await bot_app.bot.get_me()
+    return {"user": user_data, "bot_username": bot_info.username}
 
 
 @app.post("/api/write-access")

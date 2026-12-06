@@ -178,20 +178,30 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
-// Уведомления бота
+// Уведомления и разблокировка бота
 document.getElementById("btn-enable-notify").addEventListener("click", () => {
-  hap();
+  hap("medium");
+  const openBotChat = () => {
+    if (tg?.openTelegramLink && botUsername) {
+      tg.openTelegramLink(`https://t.me/${botUsername}?start=unblock`);
+    } else {
+      flash("Откройте чат с ботом и нажмите «Перезапустить»");
+    }
+  };
+
   if (tg?.requestWriteAccess) {
     tg.requestWriteAccess(async (allowed) => {
       if (allowed) {
         await api("/api/write-access", "POST");
         document.getElementById("notify-banner").classList.add("hidden");
-        flash("Уведомления включены!");
-        santaSay("excited", "Отлично! Теперь бот пришлёт все напоминания 🔔");
+        flash("Бот разблокирован! Вам придут сообщения 🔔");
+        santaSay("excited", "Отлично! Теперь уведомления снова придут 🔔");
+      } else {
+        openBotChat();
       }
     });
-  } else if (tg?.openTelegramLink && botUsername) {
-    tg.openTelegramLink(`https://t.me/${botUsername}?start=notify`);
+  } else {
+    openBotChat();
   }
 });
 
@@ -700,6 +710,19 @@ async function bootstrap() {
     flash(e.message);
   }
 }
+
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden) return;
+  const banner = document.getElementById("notify-banner");
+  if (!banner || banner.classList.contains("hidden")) return;
+  try {
+    const me = await api("/api/me");
+    if (me.user && me.user.can_message === 1) {
+      banner.classList.add("hidden");
+      flash("Бот разблокирован! Вам придут сообщения 🔔");
+    }
+  } catch (e) {}
+});
 
 bootstrap();
 
