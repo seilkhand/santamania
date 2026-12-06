@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тайный Санта</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div id="notify-banner" class="banner hidden">
+    <span>Включите уведомления от бота, чтобы не пропустить жеребьёвку и сообщения.</span>
+    <button id="btn-enable-notify" type="button">Включить</button>
+  </div>
+
+  <nav class="main-nav">
+    <button class="nav-btn active" data-tab="create" type="button">Создать комнату</button>
+    <button class="nav-btn" data-tab="join" type="button">Войти в комнату</button>
+    <button class="nav-btn" data-tab="rooms" type="button">Мои комнаты</button>
+    <button class="nav-btn" data-tab="chats" type="button">Чаты</button>
+  </nav>
+
+  <section id="view-create" class="view">
+    <div id="create-step-1" class="card">
+      <h2>Новая комната</h2>
+      <label>Название комнаты</label>
+      <input type="text" id="c-title" placeholder="Например: Одногруппники ИС-23" />
+
+      <label>Дата и время жеребьёвки</label>
+      <input type="datetime-local" id="c-draw-date" />
+
+      <label>Дата и время вручения подарков</label>
+      <input type="datetime-local" id="c-exchange-date" />
+
+      <label>Бюджет на подарок</label>
+      <input type="text" id="c-budget" placeholder="Например: до 5000 тг" />
+
+      <label>Тематика (необязательно)</label>
+      <input type="text" id="c-theme" placeholder="Например: Тёплые вещи или книги" />
+
+      <button id="btn-to-step-2" type="button" class="primary-btn">Далее: мои пожелания</button>
+    </div>
+
+    <div id="create-step-2" class="card hidden">
+      <h2>Ваши пожелания к подарку</h2>
+      <label>Чего бы вы хотели</label>
+      <textarea id="c-want" rows="2" placeholder="Идеи, ссылки, интересы"></textarea>
+
+      <label>Чего точно не стоит дарить</label>
+      <textarea id="c-dont-want" rows="2" placeholder="Аллергии, ненужные сувениры"></textarea>
+
+      <label>Дополнительная информация</label>
+      <textarea id="c-extra" rows="2" placeholder="Размер одежды, адрес ПВЗ и т.д."></textarea>
+
+      <div class="btn-row">
+        <button id="btn-back-step-1" type="button" class="secondary-btn">Назад</button>
+        <button id="btn-submit-room" type="button" class="primary-btn">Создать комнату</button>
+      </div>
+    </div>
+
+    <div id="create-success" class="card hidden">
+      <h2>Комната создана</h2>
+      <p class="muted">Отправьте код или ссылку друзьям, чтобы они присоединились:</p>
+      <div class="code-box" id="created-code"></div>
+      <div class="link-preview" id="created-link"></div>
+      <button id="btn-copy-link" type="button" class="primary-btn">Скопировать ссылку</button>
+      <button id="btn-go-my-rooms" type="button" class="secondary-btn">Перейти в «Мои комнаты»</button>
+    </div>
+  </section>
+
+  <section id="view-join" class="view hidden">
+    <div class="card">
+      <h2>Вход по коду</h2>
+      <label>Введите 6-значный код комнаты</label>
+      <input type="text" id="j-code" maxlength="6" placeholder="Например: A7K9P2" />
+      <button id="btn-find-room" type="button" class="primary-btn">Найти комнату</button>
+    </div>
+
+    <div id="join-preview" class="card hidden">
+      <h2 id="p-title"></h2>
+      <div class="info-list">
+        <div><strong>Бюджет:</strong> <span id="p-budget"></span></div>
+        <div><strong>Тематика:</strong> <span id="p-theme"></span></div>
+        <div><strong>Жеребьёвка:</strong> <span id="p-draw-date"></span></div>
+        <div><strong>Вручение:</strong> <span id="p-exchange-date"></span></div>
+      </div>
+
+      <div id="join-already-msg" class="notice hidden">
+        Вы уже участвуете в этой комнате. Изменить пожелания можно во вкладке «Мои комнаты».
+      </div>
+
+      <div id="join-form-fields">
+        <hr />
+        <h3>Заполните свои пожелания</h3>
+        <label>Чего бы вы хотели</label>
+        <textarea id="j-want" rows="2" placeholder="Идеи, ссылки, интересы"></textarea>
+
+        <label>Чего бы не хотели</label>
+        <textarea id="j-dont-want" rows="2" placeholder="Аллергии, нелюбимые вещи"></textarea>
+
+        <label>Дополнительная информация</label>
+        <textarea id="j-extra" rows="2" placeholder="Размер одежды, удобный адрес"></textarea>
+
+        <button id="btn-join-room" type="button" class="primary-btn">Вступить в комнату</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-rooms" class="view hidden">
+    <div class="sub-nav">
+      <button id="subtab-created" class="sub-btn active" type="button">Созданные мной</button>
+      <button id="subtab-joined" class="sub-btn" type="button">Где я участвую</button>
+    </div>
+
+    <div id="list-created"></div>
+    <div id="list-joined" class="hidden"></div>
+  </section>
+
+  <section id="view-chats" class="view hidden">
+    <div class="card">
+      <h2>Анонимные чаты</h2>
+      <div id="chats-list"></div>
+    </div>
+  </section>
+
+  <section id="view-chat-room" class="view hidden">
+    <div class="chat-top">
+      <button id="btn-chat-back" type="button" class="secondary-btn small-btn">← Назад</button>
+      <strong id="chat-header-title"></strong>
+    </div>
+    <div id="chat-messages" class="chat-box"></div>
+    <form id="chat-form" class="chat-input-row">
+      <input type="text" id="chat-input" placeholder="Напишите сообщение..." autocomplete="off" />
+      <button type="submit" class="primary-btn small-btn">Отправить</button>
+    </form>
+  </section>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
